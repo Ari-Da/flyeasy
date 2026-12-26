@@ -21,7 +21,7 @@ import { fetchTravelersOnFlight, fetchUpcomingFlights, type Traveler } from '@/l
 import { useTheme } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 
 export default function FindScreen() {
@@ -32,6 +32,9 @@ export default function FindScreen() {
   const [requested, setRequested] = useState<Set<string>>(new Set());
   const [upcomingFlights, setUpcomingFlights] = useState<Flight[]>([]);
   const [selectedFlightId, setSelectedFlightId] = useState<string | null>(null);
+  // Mirrors `selectedFlightId` for async code: lets a refocus keep the user's
+  // choice, and lets a slow response tell it's for a flight no longer selected.
+  const selectedRef = useRef<string | null>(null);
   const [travelers, setTravelers] = useState<Traveler[]>([]);
   const [connections, setConnections] = useState<MyConnection[]>([]);
   // Person id whose Connect/Accept action is currently in flight.
@@ -43,6 +46,11 @@ export default function FindScreen() {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
 
+  const selectFlight = useCallback((id: string | null) => {
+    selectedRef.current = id;
+    setSelectedFlightId(id);
+  }, []);
+
   const loadTravelers = useCallback(async (flightId: string) => {
     if (FEATURE_FLAGS.useMockPeople) {
       setTravelers([]);
@@ -51,11 +59,13 @@ export default function FindScreen() {
     setLoadingTravelers(true);
     try {
       const rows = await fetchTravelersOnFlight(flightId);
+      if (selectedRef.current !== flightId) return;
       setTravelers(rows);
     } catch (e) {
+      if (selectedRef.current !== flightId) return;
       setError(e instanceof Error ? e.message : 'Could not load travelers.');
     } finally {
-      setLoadingTravelers(false);
+      if (selectedRef.current === flightId) setLoadingTravelers(false);
     }
   }, []);
 
@@ -81,8 +91,12 @@ export default function FindScreen() {
       }
       setUpcomingFlights(flights);
 
-      const nextId = flights[0]?.id ?? null;
-      setSelectedFlightId(nextId);
+      // Keep the selected flight across refocus; fall back to the next one only
+      // if it's gone (landed or deleted).
+      const kept = flights.find((f) => f.id === selectedRef.current);
+      const nextId = kept?.id ?? flights[0]?.id ?? null;
+      if (nextId !== selectedRef.current) setTravelers([]);
+      selectFlight(nextId);
       if (nextId) {
         await loadTravelers(nextId);
       } else {
@@ -94,7 +108,7 @@ export default function FindScreen() {
     } finally {
       setLoading(false);
     }
-  }, [loadTravelers, loadConnections]);
+  }, [selectFlight, loadTravelers, loadConnections]);
 
   useFocusEffect(
     useCallback(() => {
@@ -104,7 +118,7 @@ export default function FindScreen() {
 
   const onSelectFlight = (id: string) => {
     if (id === selectedFlightId) return;
-    setSelectedFlightId(id);
+    selectFlight(id);
     setTravelers([]);
     loadTravelers(id);
   };

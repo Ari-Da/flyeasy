@@ -136,7 +136,10 @@ export default function ConnectionsScreen() {
       }
       const [flights, conns] = await Promise.all([fetchUpcomingFlights(), fetchMyConnections()]);
       setUpcomingFlights(flights);
-      setSelectedFlightId((prev) => prev ?? flights[0]?.id ?? null);
+      // Keep the selected flight unless it's gone (landed or deleted).
+      setSelectedFlightId((prev) =>
+        flights.some((f) => f.id === prev) ? prev : flights[0]?.id ?? null,
+      );
       setConnections(conns);
       loadChats();
     } catch (e) {
