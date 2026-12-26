@@ -31,6 +31,10 @@ export function Badge({ children, variant = 'default', status, style }: BadgePro
     bg = t.colors.delayedBg;
     fg = t.colors.delayedFg;
     borderColor = 'transparent';
+  } else if (status === FLIGHT_STATUS.CANCELLED) {
+    bg = t.colors.dangerSoft;
+    fg = t.colors.dangerInk;
+    borderColor = 'transparent';
   } else if (status === FLIGHT_STATUS.COMPLETE) {
     bg = t.colors.paper2;
     fg = t.colors.inkMute;
