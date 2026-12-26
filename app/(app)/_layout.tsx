@@ -1,5 +1,5 @@
 import { Redirect, Tabs } from 'expo-router';
-import { View } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/ui/Avatar';
@@ -87,7 +87,7 @@ export default function AppTabsLayout() {
 // The "Me" tab shows the user's profile photo when they have one, falling back
 // to the person icon. A focused avatar gets an accent ring instead of the
 // accent-filled circle, since you can't tint a photo.
-function MeTabIcon({ focused, color }: { focused: boolean; color: string }) {
+function MeTabIcon({ focused, color }: { focused: boolean; color: ColorValue }) {
   const t = useTheme();
   const { session } = useAuth();
   const BOX = 32;
@@ -114,7 +114,7 @@ function MeTabIcon({ focused, color }: { focused: boolean; color: string }) {
   );
 }
 
-function TabIcon({ name, focused, color }: { name: IconName; focused: boolean; color: string }) {
+function TabIcon({ name, focused, color }: { name: IconName; focused: boolean; color: ColorValue }) {
   const t = useTheme();
   const ICON_SIZE = 20;
   const PAD = 6;
