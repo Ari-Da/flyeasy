@@ -20,7 +20,7 @@ import {
 import { fetchTravelersOnFlight, fetchUpcomingFlights, type Traveler } from '@/lib/flights';
 import { useTheme } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, View } from 'react-native';
 
@@ -28,6 +28,8 @@ export default function FindScreen() {
   const t = useTheme();
   const router = useRouter();
   const { session } = useAuth();
+  // Set when the user comes from a flight's page: the flight to open on.
+  const { flightId: openFlightId } = useLocalSearchParams<{ flightId?: string }>();
   // Mock-mode only: ephemeral "requested" set. Real mode uses `connections`.
   const [requested, setRequested] = useState<Set<string>>(new Set());
   const [upcomingFlights, setUpcomingFlights] = useState<Flight[]>([]);
@@ -112,8 +114,18 @@ export default function FindScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      if (openFlightId) {
+        if (openFlightId !== selectedRef.current) {
+          selectFlight(openFlightId);
+          setTravelers([]);
+        }
+        // Use it once, so it can't override a flight picked here later. Clearing
+        // it runs this effect again, which does the load.
+        router.setParams({ flightId: undefined });
+        return;
+      }
       load();
-    }, [load]),
+    }, [load, openFlightId, router, selectFlight]),
   );
 
   const onSelectFlight = (id: string) => {
