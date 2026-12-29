@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
+import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
@@ -38,6 +39,7 @@ export default function ChatListScreen() {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [flights, setFlights] = useState<Map<string, Flight>>(new Map());
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   // Reveal-on-tap name search over the chat threads.
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -46,9 +48,11 @@ export default function ChatListScreen() {
     try {
       const rows = await fetchChatThreads();
       setThreads(rows);
+      setLoadFailed(false);
       setFlights(await fetchFlightsByIds(rows.map((r) => r.myFlightId)));
     } catch {
-      // Leave prior state; the empty/loaded UI still renders.
+      // Leave prior state; with no chats loaded yet, the screen offers "Try again".
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -128,7 +132,17 @@ export default function ChatListScreen() {
         />
       )}
 
-      {!hasThreads ? (
+      {!hasThreads && loadFailed ? (
+        <EmptyState
+          icon="warning-outline"
+          title="Couldn't load chats"
+          body="Check your connection and try again."
+        >
+          <Button kind="primary" size="lg" onPress={load}>
+            Try again
+          </Button>
+        </EmptyState>
+      ) : !hasThreads ? (
         <EmptyState
           icon="chatbubbles-outline"
           title="No chats yet"
