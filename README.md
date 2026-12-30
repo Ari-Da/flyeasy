@@ -280,10 +280,12 @@ Chat has **no realtime/push yet**. Until it does, new messages are picked up by
 
 - **Open thread** (`app/chat/[id].tsx`) — refetches messages every `POLL_MS` (5s).
 - **Chats list** (`app/(app)/chat.tsx`) — refetches threads/unread every `LIST_POLL_MS` (10s).
-- **Connections → Connected tab** (`app/(app)/connections.tsx`) — refetches chat
-  threads for unread badges every `UNREAD_POLL_MS` (10s).
+- **Connections** (`app/(app)/connections.tsx`) — refetches requests, and chat
+  threads for unread badges, every `UNREAD_POLL_MS` (10s).
+- **Tab badges** (`app/(app)/_layout.tsx`) — refetches unread messages and new
+  requests every `BADGE_POLL_MS` (15s) while any tab is visible.
 
-Both pause when the app backgrounds (via `AppState`) and stop on screen blur, so
+All pause when the app backgrounds (via `AppState`) and stop on screen blur, so
 they only run when actually visible. A message therefore appears within the poll
 interval, but **only while the recipient has the app open** — nothing reaches a
 closed/backgrounded app (that needs push notifications).

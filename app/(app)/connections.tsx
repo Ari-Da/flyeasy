@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
@@ -17,16 +17,18 @@ import type { Connection, Flight, Person } from '@/types/models';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
 import {
   fetchMyConnections,
+  newRequestsByFlight,
   respondToRequest,
   withdrawRequest,
   type MyConnection,
 } from '@/lib/connections';
 import { fetchChatThreads, type ChatThread } from '@/lib/chat';
 import { fetchUpcomingFlights } from '@/lib/flights';
+import { setTabCounts } from '@/lib/tabCounts';
 import { relativeTime } from '@/lib/time';
 import { useTheme } from '@/theme';
 
-// INTERIM-POLLING: how often the Connected tab refreshes unread/last-message.
+// INTERIM-POLLING: how often this screen refreshes requests and unread/last-message.
 // Remove when Supabase Realtime lands (see README "Chat delivery — interim polling").
 const UNREAD_POLL_MS = 10000;
 
@@ -126,6 +128,16 @@ export default function ConnectionsScreen() {
     }
   }, []);
 
+  // Refresh requests too, so a new one shows up while the screen is open.
+  const refresh = useCallback(async () => {
+    loadChats();
+    try {
+      setConnections(await fetchMyConnections());
+    } catch {
+      // Keep what is on screen; the next poll tries again.
+    }
+  }, [loadChats]);
+
   const load = useCallback(async () => {
     setError(null);
     try {
@@ -155,15 +167,14 @@ export default function ConnectionsScreen() {
     }, [load]),
   );
 
-  // INTERIM-POLLING: refresh unread/last-message on the Connected tab while
-  // visible. Pauses when backgrounded, stops on blur. Replace with a Supabase
+  // INTERIM-POLLING: refresh requests and unread/last-message while visible. Pauses when backgrounded, stops on blur. Replace with a Supabase
   // Realtime subscription (see README). Remove this whole block then.
   useFocusEffect(
     useCallback(() => {
       if (FEATURE_FLAGS.useMockPeople) return;
       let timer: ReturnType<typeof setInterval> | undefined;
       const start = () => {
-        if (!timer) timer = setInterval(loadChats, UNREAD_POLL_MS);
+        if (!timer) timer = setInterval(refresh, UNREAD_POLL_MS);
       };
       const stop = () => {
         if (timer) {
@@ -177,8 +188,18 @@ export default function ConnectionsScreen() {
         stop();
         sub.remove();
       };
-    }, [loadChats]),
+    }, [refresh]),
   );
+
+  const newRequests = useMemo(
+    () => newRequestsByFlight(connections, upcomingFlights.map((f) => f.id)),
+    [connections, upcomingFlights],
+  );
+  // Keep the tab badge equal to what this screen lists.
+  useEffect(() => {
+    if (loading || FEATURE_FLAGS.useMockPeople) return;
+    setTabCounts({ newRequests: [...newRequests.values()].reduce((sum, n) => sum + n, 0) });
+  }, [loading, newRequests]);
 
   const respond = async (c: MyConnection, accept: boolean) => {
     if (FEATURE_FLAGS.useMockPeople) {
@@ -291,6 +312,7 @@ export default function ConnectionsScreen() {
           flights={upcomingFlights}
           selectedId={selectedFlightId}
           onSelect={setSelectedFlightId}
+          newCounts={newRequests}
         />
       )}
 

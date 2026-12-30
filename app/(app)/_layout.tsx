@@ -1,15 +1,25 @@
-import { Redirect, Tabs } from 'expo-router';
-import { View, type ColorValue } from 'react-native';
+import { useCallback, useEffect } from 'react';
+import { Redirect, Tabs, useFocusEffect } from 'expo-router';
+import { AppState, View, type ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/ui/Avatar';
+import { fetchChatThreads } from '@/lib/chat';
+import { refreshNewRequests } from '@/lib/connections';
+import { FEATURE_FLAGS } from '@/lib/featureFlags';
+import { resetTabCounts, useTabCounts } from '@/lib/tabCounts';
 import { useTheme } from '@/theme';
+
+// INTERIM-POLLING: how often the tab badges refresh. Remove when Supabase
+// Realtime lands (see README "Chat delivery — interim polling").
+const BADGE_POLL_MS = 15000;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 export default function AppTabsLayout() {
   const t = useTheme();
   const { session, loading } = useAuth();
+  const { unreadMessages, newRequests } = useTabBadges(session?.id);
 
   if (loading) return null;
   if (!session) return <Redirect href="/" />;
@@ -33,6 +43,13 @@ export default function AppTabsLayout() {
         },
         tabBarActiveTintColor: t.colors.ink,
         tabBarInactiveTintColor: t.colors.inkMute,
+        tabBarBadgeStyle: {
+          // Not the accent: the focused tab's icon circle already has that color.
+          backgroundColor: t.colors.ink,
+          color: t.colors.paper,
+          fontFamily: t.fontFamily.uiBold,
+          fontSize: 10,
+        },
       }}
     >
       <Tabs.Screen
@@ -57,6 +74,7 @@ export default function AppTabsLayout() {
         name="connections"
         options={{
           title: 'Connect',
+          tabBarBadge: badge(newRequests),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon name="people" focused={focused} color={color} />
           ),
@@ -66,6 +84,7 @@ export default function AppTabsLayout() {
         name="chat"
         options={{
           title: 'Chat',
+          tabBarBadge: badge(unreadMessages),
           tabBarIcon: ({ focused, color }) => (
             <TabIcon name="chatbubble" focused={focused} color={color} />
           ),
@@ -82,6 +101,49 @@ export default function AppTabsLayout() {
       />
     </Tabs>
   );
+}
+
+/** Badge text for a count, or no badge at zero. */
+function badge(count: number): string | undefined {
+  if (count <= 0) return undefined;
+  return count > 99 ? '99+' : String(count);
+}
+
+/**
+ * Unread messages and new requests, refreshed while any tab is on screen. Coming
+ * back from a chat refreshes at once, so a badge clears after reading. An open
+ * chat covers the tabs and does its own polling, so this one stops there.
+ */
+function useTabBadges(userId: string | undefined) {
+  useFocusEffect(
+    useCallback(() => {
+      if (!userId || FEATURE_FLAGS.useMockPeople) return;
+      const refresh = () => {
+        // A failed refresh keeps the last counts; the next one tries again.
+        fetchChatThreads().catch(() => {});
+        refreshNewRequests().catch(() => {});
+      };
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const start = () => {
+        if (timer) return;
+        refresh();
+        timer = setInterval(refresh, BADGE_POLL_MS);
+      };
+      const stop = () => {
+        clearInterval(timer);
+        timer = undefined;
+      };
+      start();
+      const sub = AppState.addEventListener('change', (s) => (s === 'active' ? start() : stop()));
+      return () => {
+        stop();
+        sub.remove();
+      };
+    }, [userId]),
+  );
+  // Never show one account's counts to the next.
+  useEffect(() => resetTabCounts, [userId]);
+  return useTabCounts();
 }
 
 // The "Me" tab shows the user's profile photo when they have one, falling back

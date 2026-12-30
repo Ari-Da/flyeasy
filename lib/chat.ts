@@ -1,4 +1,8 @@
 import { supabase } from '@/lib/supabase';
+import { setTabCounts } from '@/lib/tabCounts';
+
+/** The newest messages a thread loads. Matches Supabase's default row limit. */
+const MESSAGE_LIMIT = 1000;
 
 /** A chat thread as shown in the list — one per accepted connection, enriched
  * with the other person's profile, the last message, and unread/pause state. */
@@ -62,7 +66,7 @@ function mapMessage(r: RawMessage): Message {
 export async function fetchChatThreads(): Promise<ChatThread[]> {
   const { data, error } = await supabase.rpc('list_my_chats');
   if (error) throw new Error(error.message);
-  return ((data ?? []) as RawThread[]).map((r) => ({
+  const threads = ((data ?? []) as RawThread[]).map((r) => ({
     id: r.id,
     otherUserId: r.other_user_id,
     firstName: r.first_name,
@@ -75,19 +79,23 @@ export async function fetchChatThreads(): Promise<ChatThread[]> {
     otherPaused: r.other_paused,
     myFlightId: r.my_flight_id,
   }));
+  setTabCounts({ unreadMessages: threads.reduce((sum, th) => sum + th.unreadCount, 0) });
+  return threads;
 }
 
-/** Messages in a thread, oldest first. `id` breaks ties on equal timestamps so
- * the order is stable. RLS returns only messages in connections you're in. */
+/** The newest messages in a thread, returned oldest first. Asks for newest first,
+ * so a very long chat loses its oldest messages, not its latest. `id` breaks ties
+ * on equal timestamps so the order is stable. RLS returns only messages in connections you're in. */
 export async function fetchMessages(connectionId: string): Promise<Message[]> {
   const { data, error } = await supabase
     .from('messages')
     .select('id, connection_id, sender_id, body, created_at')
     .eq('connection_id', connectionId)
-    .order('created_at', { ascending: true })
-    .order('id', { ascending: true });
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(MESSAGE_LIMIT);
   if (error) throw new Error(error.message);
-  return ((data ?? []) as RawMessage[]).map(mapMessage);
+  return ((data ?? []) as RawMessage[]).map(mapMessage).reverse();
 }
 
 /**

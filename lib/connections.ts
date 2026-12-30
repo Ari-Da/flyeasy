@@ -1,4 +1,6 @@
+import { fetchUpcomingFlights } from '@/lib/flights';
 import { supabase } from '@/lib/supabase';
+import { setTabCounts } from '@/lib/tabCounts';
 
 export type ConnectionStatus = 'pending' | 'accepted' | 'declined';
 
@@ -105,6 +107,31 @@ export async function fetchMyConnections(): Promise<MyConnection[]> {
     message: r.message,
     createdAt: r.created_at,
   }));
+}
+
+/** Requests waiting for the user's answer, on flights the Connections screen
+ * lists. Requests on past flights can't be opened there, so they don't count. */
+export function newRequestsByFlight(
+  connections: MyConnection[],
+  upcomingFlightIds: string[],
+): Map<string, number> {
+  const byFlight = new Map<string, number>();
+  for (const c of connections) {
+    if (c.status !== 'pending' || c.direction !== 'incoming') continue;
+    if (!upcomingFlightIds.includes(c.myFlightId)) continue;
+    byFlight.set(c.myFlightId, (byFlight.get(c.myFlightId) ?? 0) + 1);
+  }
+  return byFlight;
+}
+
+/** Refresh the badge on the Connect tab. */
+export async function refreshNewRequests(): Promise<void> {
+  const connections = await fetchMyConnections();
+  const waiting = connections.some((c) => c.status === 'pending' && c.direction === 'incoming');
+  // Flights are only needed when there is something to count.
+  const flights = waiting ? await fetchUpcomingFlights() : [];
+  const byFlight = newRequestsByFlight(connections, flights.map((f) => f.id));
+  setTabCounts({ newRequests: [...byFlight.values()].reduce((sum, n) => sum + n, 0) });
 }
 
 /**

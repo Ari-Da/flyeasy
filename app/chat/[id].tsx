@@ -1,5 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { Fragment, useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
@@ -35,6 +35,7 @@ import {
   type Message,
 } from '@/lib/chat';
 import { fetchFlight } from '@/lib/flights';
+import { messageTimeLabel, startsTimeBlock } from '@/lib/time';
 import type { Flight } from '@/types/models';
 
 // INTERIM-POLLING: how often the open thread refetches messages. Remove when
@@ -190,7 +191,8 @@ export default function ChatThreadScreen() {
     setDraft('');
     try {
       const msg = await sendMessage(thread.id, text);
-      setMessages((prev) => [...prev, msg]);
+      // A poll may have fetched it already.
+      setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
     } catch {
       setDraft(text); // restore so the text isn't lost
@@ -284,8 +286,15 @@ export default function ChatThreadScreen() {
               No messages yet — say hello 👋
             </Text>
           ) : (
-            messages.map((m) => (
-              <ChatBubble key={m.id} fromMe={m.senderId === session?.id} text={m.body} />
+            messages.map((m, i) => (
+              <Fragment key={m.id}>
+                {startsTimeBlock(m.createdAt, messages[i - 1]?.createdAt) && (
+                  <Text variant="monoSm" align="center" tone="mute" style={{ marginTop: i > 0 ? 8 : 0 }}>
+                    {messageTimeLabel(m.createdAt)}
+                  </Text>
+                )}
+                <ChatBubble fromMe={m.senderId === session?.id} text={m.body} />
+              </Fragment>
             ))
           )}
         </ScrollView>
