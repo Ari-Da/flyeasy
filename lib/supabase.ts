@@ -63,3 +63,23 @@ export const supabase = createClient(url, anonKey, {
     detectSessionInUrl: false,
   },
 });
+
+/**
+ * A throwaway client for one Google/Microsoft sign-in, kept in memory only.
+ *
+ * It uses PKCE, so the redirect back into the app carries a one-time code
+ * instead of the session itself: on Android, another app could register our URL
+ * scheme and read the redirect. The main client stays on the default flow,
+ * because switching it would also change the sign-up and password-reset emails.
+ */
+export function createOAuthClient() {
+  return createClient(url!, anonKey!, {
+    auth: {
+      flowType: 'pkce',
+      storageKey: 'flyeasy-oauth',
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+}

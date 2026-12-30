@@ -234,6 +234,22 @@ type Session = {
 };
 ```
 
+### Google and Microsoft sign-in
+
+`signInWithProvider` opens the provider's page in the system browser
+([lib/socialAuth.ts](lib/socialAuth.ts)) and comes back through
+`flyeasy://auth-callback`. A first sign-in fills in the name on the `profiles`
+row. It needs a development build: Expo Go can't use the `flyeasy://` scheme.
+
+Setup, in the Supabase dashboard:
+
+1. _Authentication → URL Configuration → Redirect URLs_: add `flyeasy://auth-callback`.
+2. _Authentication → Sign In / Providers_: turn on Google and Azure, each with its client ID and secret.
+3. At Google and Microsoft, the redirect URI is `https://<project-ref>.supabase.co/auth/v1/callback`.
+
+If the redirect URL is missing from that list, Supabase sends the browser to the
+Site URL instead, and the user never returns to the app.
+
 ### Email confirmation redirect
 
 New signups get a Supabase confirmation email. Clicking the link hits Supabase's

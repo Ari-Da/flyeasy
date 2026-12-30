@@ -1,5 +1,6 @@
 import type { Session as SupabaseSession, User } from '@supabase/supabase-js';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { authorizeWithProvider, type SocialProvider } from '@/lib/socialAuth';
 import { setSessionPersistence, supabase } from '@/lib/supabase';
 
 export type Session = {
@@ -18,6 +19,8 @@ type AuthContextValue = {
   session: Session | null;
   loading: boolean;
   signIn: (email: string, password: string, remember?: boolean) => Promise<Session>;
+  /** Google or Microsoft. Resolves to null if the user closed the sign-in page. */
+  signInWithProvider: (provider: SocialProvider, remember?: boolean) => Promise<Session | null>;
   signUp: (input: { firstName: string; lastName: string; email: string; password: string }) => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -114,6 +117,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await setSessionPersistence(remember);
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw new Error(error.message);
+
+    const next = await loadSession(data.user, data.session);
+    if (!next) throw new Error('Sign-in returned no session.');
+    return next;
+  };
+
+  const signInWithProvider: AuthContextValue['signInWithProvider'] = async (provider, remember = true) => {
+    const authorized = await authorizeWithProvider(provider);
+    if (!authorized) return null;
+
+    await setSessionPersistence(remember);
+    const { data, error } = await supabase.auth.setSession({
+      access_token: authorized.access_token,
+      refresh_token: authorized.refresh_token,
+    });
     if (error) throw new Error(error.message);
 
     const next = await loadSession(data.user, data.session);
@@ -303,7 +322,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ session, loading, signIn, signUp, signOut, deleteAccount, requestPasswordReset, verifyResetCode, updatePassword, updateProfile, uploadAvatar, removeAvatar }}
+      value={{ session, loading, signIn, signInWithProvider, signUp, signOut, deleteAccount, requestPasswordReset, verifyResetCode, updatePassword, updateProfile, uploadAvatar, removeAvatar }}
     >
       {children}
     </AuthContext.Provider>

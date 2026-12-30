@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
+import { SocialSignIn } from '@/components/ui/SocialSignIn';
 import { Text } from '@/components/ui/Text';
 import { TopBar } from '@/components/ui/TopBar';
 import { VerifyBanner } from '@/components/ui/VerifyBanner';
@@ -116,6 +117,28 @@ export default function LogInScreen() {
           <Button kind="primary" size="lg" full loading={submitting} onPress={submit}>
             Log in
           </Button>
+          <SocialSignIn remember={remember} disabled={submitting} onError={setError} />
+          <Text variant="caption" tone="soft" align="center">
+            New to Flyeasy? By continuing with Google or Microsoft, you agree to the{' '}
+            <Text
+              variant="caption"
+              weight="semibold"
+              style={{ textDecorationLine: 'underline' }}
+              onPress={() => router.push('/legal/terms')}
+            >
+              Terms
+            </Text>{' '}
+            &amp;{' '}
+            <Text
+              variant="caption"
+              weight="semibold"
+              style={{ textDecorationLine: 'underline' }}
+              onPress={() => router.push('/legal/privacy')}
+            >
+              Privacy Policy
+            </Text>
+            .
+          </Text>
           <Pressable onPress={() => router.replace('/(auth)/sign-up')} style={{ alignItems: 'center' }}>
             <Text variant="body" tone="soft">
               New here?{' '}

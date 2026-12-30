@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Input } from '@/components/ui/Input';
 import { Screen } from '@/components/ui/Screen';
+import { SocialSignIn } from '@/components/ui/SocialSignIn';
 import { Text } from '@/components/ui/Text';
 import { TopBar } from '@/components/ui/TopBar';
 import { ErrorText } from '@/components/ui/ErrorText';
@@ -149,6 +150,7 @@ export default function SignUpScreen() {
           <Button kind="primary" size="lg" full loading={submitting} onPress={submit}>
             Create account
           </Button>
+          <SocialSignIn agreed={agreed} disabled={submitting} onError={setError} />
           <Pressable onPress={() => router.replace('/(auth)/log-in')} style={{ alignItems: 'center' }}>
             <Text variant="body" tone="soft">
               Already have an account?{' '}
