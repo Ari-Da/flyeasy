@@ -24,6 +24,8 @@ export type Flight = {
   timeLong: string; // "9:20 PM"
   duration: string; // "7h 10m"
   status: FlightStatus;
+  /** Scheduled arrival has passed. Tells an old cancelled flight from an upcoming one. */
+  isPast?: boolean;
   bookingRef?: string;
   flightMessage?: string;
 };

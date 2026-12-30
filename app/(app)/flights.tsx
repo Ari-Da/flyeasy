@@ -12,16 +12,21 @@ import { FlightRow } from '@/components/FlightRow';
 import { FLIGHTS } from '@/data/mock';
 import type { Flight } from '@/types/models';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
-import { deleteFlight, fetchUserFlights, FLIGHT_STATUS, type FlightStatus } from '@/lib/flights';
+import { deleteFlight, fetchUserFlights, FLIGHT_STATUS } from '@/lib/flights';
 import { useTheme } from '@/theme';
 
 type FilterKey = 'all' | 'future' | 'ongoing' | 'past';
 
-const STATUS_FOR_FILTER: Record<FilterKey, FlightStatus[] | null> = {
-  all: null,
-  future: [FLIGHT_STATUS.NEW, FLIGHT_STATUS.DELAYED],
-  ongoing: [FLIGHT_STATUS.ONGOING],
-  past: [FLIGHT_STATUS.COMPLETE],
+// A cancelled flight sits under Future until its scheduled arrival, then Past.
+const MATCHES_FILTER: Record<FilterKey, (f: Flight) => boolean> = {
+  all: () => true,
+  future: (f) =>
+    f.status === FLIGHT_STATUS.NEW ||
+    f.status === FLIGHT_STATUS.DELAYED ||
+    (f.status === FLIGHT_STATUS.CANCELLED && !f.isPast),
+  ongoing: (f) => f.status === FLIGHT_STATUS.ONGOING,
+  past: (f) =>
+    f.status === FLIGHT_STATUS.COMPLETE || (f.status === FLIGHT_STATUS.CANCELLED && !!f.isPast),
 };
 
 export default function FlightsScreen() {
@@ -75,10 +80,9 @@ export default function FlightsScreen() {
     ]);
   };
 
-  const allowed = STATUS_FOR_FILTER[filter];
   const q = search.trim().toLowerCase();
   const visible = flights.filter((f) => {
-    if (allowed && !allowed.includes(f.status)) return false;
+    if (!MATCHES_FILTER[filter](f)) return false;
     if (!q) return true;
     return (
       f.code.toLowerCase().includes(q) ||

@@ -5,6 +5,7 @@ export const FLIGHT_STATUS = {
   NEW: 'new',
   ONGOING: 'ongoing',
   DELAYED: 'delayed',
+  CANCELLED: 'cancelled',
   COMPLETE: 'complete',
 } as const;
 
@@ -13,12 +14,13 @@ export type FlightStatus = (typeof FLIGHT_STATUS)[keyof typeof FLIGHT_STATUS];
 export const FLIGHT_STATUSES = Object.values(FLIGHT_STATUS) as readonly FlightStatus[];
 
 /**
- * Whether a flight is still "active" — current or in the future — as opposed to
- * finished (`complete`) or delayed/cancelled (`delayed`). Gates actions that only
- * make sense before/while flying, like editing your per-flight message.
+ * Whether a flight is still going to happen or is happening now, as opposed to
+ * finished (`complete`) or called off (`cancelled`). A delayed flight is active.
+ * Gates actions that only make sense before/while flying: editing your per-flight
+ * message, finding people, airport suggestions.
  */
 export function isFlightActive(status: FlightStatus): boolean {
-  return status === FLIGHT_STATUS.NEW || status === FLIGHT_STATUS.ONGOING;
+  return status !== FLIGHT_STATUS.COMPLETE && status !== FLIGHT_STATUS.CANCELLED;
 }
 
 export type DbFlight = {
@@ -87,8 +89,11 @@ function computeStatus(row: DbFlight, now: Date): FlightStatus {
   const arr = new Date(row.scheduled_arrival_utc);
   const raw = row.status ?? '';
 
-  if (/cancel|delay/i.test(raw)) return FLIGHT_STATUS.DELAYED;
+  // Cancelled wins over everything: the flight never completes. Delayed is checked
+  // after arrival, or a delayed flight would never become complete.
+  if (/cancel/i.test(raw)) return FLIGHT_STATUS.CANCELLED;
   if (now >= arr) return FLIGHT_STATUS.COMPLETE;
+  if (/delay/i.test(raw)) return FLIGHT_STATUS.DELAYED;
   if (now >= dep) return FLIGHT_STATUS.ONGOING;
   return FLIGHT_STATUS.NEW;
 }
@@ -111,6 +116,7 @@ export function dbFlightToFlight(row: DbFlight, now: Date = new Date()): Flight 
     timeLong: fmt(row.scheduled_departure_utc, tz, { hour: 'numeric', minute: '2-digit', hour12: true }),
     duration: formatDuration(row.scheduled_departure_utc, row.scheduled_arrival_utc),
     status: computeStatus(row, now),
+    isPast: now >= new Date(row.scheduled_arrival_utc),
     bookingRef: row.pnr ?? undefined,
     flightMessage: row.flight_message ?? '',
   };
@@ -176,6 +182,7 @@ export async function fetchNextUpcomingFlight(): Promise<Flight | null> {
   return dbFlightToFlight(data[0] as DbFlight);
 }
 
+/** Flights you can still meet people on: not landed and not cancelled. */
 export async function fetchUpcomingFlights(): Promise<Flight[]> {
   const nowIso = new Date().toISOString();
   const { data, error } = await supabase
@@ -186,7 +193,9 @@ export async function fetchUpcomingFlights(): Promise<Flight[]> {
 
   if (error) throw new Error(error.message);
   const now = new Date();
-  return (data as DbFlight[]).map((row) => dbFlightToFlight(row, now));
+  return (data as DbFlight[])
+    .map((row) => dbFlightToFlight(row, now))
+    .filter((f) => isFlightActive(f.status));
 }
 
 export async function deleteFlight(id: string): Promise<void> {

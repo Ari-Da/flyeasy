@@ -169,19 +169,21 @@ export default function FlightDetailScreen() {
       });
   const previewCount = Math.min(4, people.length);
   const remaining = people.length - previewCount;
-  // Editing the per-flight message only makes sense for a current/upcoming
-  // flight — not a completed or cancelled one.
-  const canEditMessage = isFlightActive(flight.status);
+  // Editing the message, finding people and airport suggestions only make sense
+  // for a current/upcoming flight — not a completed or cancelled one.
+  const isActive = isFlightActive(flight.status);
 
   return (
     <Screen
       edges={['top', 'left', 'right', 'bottom']}
       footer={
-        <View style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 8, backgroundColor: t.colors.paper }}>
-          <Button kind="primary" size="lg" full onPress={() => router.push('/(app)/find')}>
-            Find people on this flight
-          </Button>
-        </View>
+        isActive ? (
+          <View style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 8, backgroundColor: t.colors.paper }}>
+            <Button kind="primary" size="lg" full onPress={() => router.push('/(app)/find')}>
+              Find people on this flight
+            </Button>
+          </View>
+        ) : undefined
       }
     >
       <TopBar back rightIcon="ellipsis-horizontal" />
@@ -232,7 +234,7 @@ export default function FlightDetailScreen() {
           <Text variant="section" tone="mute">
             Your message to travelers
           </Text>
-          {!editingMessage && canEditMessage && (
+          {!editingMessage && isActive && (
             <Pressable onPress={startEditingMessage} hitSlop={8}>
               <Ionicons name="pencil" size={16} color={t.colors.inkMute} />
             </Pressable>
@@ -295,7 +297,7 @@ export default function FlightDetailScreen() {
             <Text variant="section" tone="mute">
               People on this flight
             </Text>
-            {remaining > 0 && (
+            {remaining > 0 && isActive && (
               <Text variant="body" tone="soft" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/(app)/find')}>
                 See all {people.length}
               </Text>
@@ -322,7 +324,7 @@ export default function FlightDetailScreen() {
         </>
       )}
 
-      <SuggestionsSection dbFlight={dbFlight} flight={flight} />
+      {isActive && <SuggestionsSection dbFlight={dbFlight} flight={flight} />}
 
     </Screen>
   );
