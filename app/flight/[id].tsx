@@ -167,6 +167,9 @@ export default function FlightDetailScreen() {
           avatarUrl: tr.avatarUrl,
         };
       });
+  // Go back to the existing tabs, on this flight. A push would stack a second
+  // copy of the tabs, with its own Find state.
+  const openFind = () => router.dismissTo({ pathname: '/(app)/find', params: { flightId: flight.id } });
   const previewCount = Math.min(4, people.length);
   const remaining = people.length - previewCount;
   // Editing the message, finding people and airport suggestions only make sense
@@ -179,7 +182,7 @@ export default function FlightDetailScreen() {
       footer={
         isActive ? (
           <View style={{ paddingHorizontal: 18, paddingTop: 8, paddingBottom: 8, backgroundColor: t.colors.paper }}>
-            <Button kind="primary" size="lg" full onPress={() => router.push('/(app)/find')}>
+            <Button kind="primary" size="lg" full onPress={openFind}>
               Find people on this flight
             </Button>
           </View>
@@ -298,7 +301,7 @@ export default function FlightDetailScreen() {
               People on this flight
             </Text>
             {remaining > 0 && isActive && (
-              <Text variant="body" tone="soft" style={{ textDecorationLine: 'underline' }} onPress={() => router.push('/(app)/find')}>
+              <Text variant="body" tone="soft" style={{ textDecorationLine: 'underline' }} onPress={openFind}>
                 See all {people.length}
               </Text>
             )}
