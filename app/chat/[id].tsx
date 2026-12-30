@@ -16,6 +16,9 @@ import { useFocusEffect } from 'expo-router';
 import { useAuth } from '@/auth/AuthContext';
 import { useTheme } from '@/theme';
 import { Avatar } from '@/components/ui/Avatar';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { ErrorText } from '@/components/ui/ErrorText';
 import { Text } from '@/components/ui/Text';
 import { Toggle } from '@/components/ui/Toggle';
 import { TopBar } from '@/components/ui/TopBar';
@@ -52,6 +55,8 @@ export default function ChatThreadScreen() {
   const [sending, setSending] = useState(false);
   const [pausing, setPausing] = useState(false);
   const [notFound, setNotFound] = useState(false);
+  // The last send or pause failed. Cleared by the next attempt.
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id || FEATURE_FLAGS.useMockPeople) {
@@ -65,6 +70,7 @@ export default function ChatThreadScreen() {
         setNotFound(true);
         return;
       }
+      setNotFound(false);
       setThread(th);
       setMessages(msgs);
       // Fetch flight for header context (may be a past flight — that's fine).
@@ -72,7 +78,8 @@ export default function ChatThreadScreen() {
       // Opening the thread clears unread for this side.
       markChatRead(id).catch(() => {});
     } catch {
-      setNotFound(true);
+      // A failed request says nothing about whether the chat exists. Keep what is
+      // on screen; with nothing loaded yet, the screen offers "Try again".
     } finally {
       setLoading(false);
     }
@@ -136,11 +143,28 @@ export default function ChatThreadScreen() {
     );
   }
 
-  if (notFound || !thread) {
+  if (notFound) {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.paper }}>
         <TopBar back />
         <Text style={{ padding: 18 }}>Conversation not found.</Text>
+      </SafeAreaView>
+    );
+  }
+
+  if (!thread) {
+    return (
+      <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.paper }}>
+        <TopBar back />
+        <EmptyState
+          icon="warning-outline"
+          title="Couldn't load this chat"
+          body="Check your connection and try again."
+        >
+          <Button kind="primary" size="lg" onPress={load}>
+            Try again
+          </Button>
+        </EmptyState>
       </SafeAreaView>
     );
   }
@@ -162,15 +186,17 @@ export default function ChatThreadScreen() {
     const text = draft.trim();
     if (!text || !writable || sending) return;
     setSending(true);
+    setActionError(null);
     setDraft('');
     try {
       const msg = await sendMessage(thread.id, text);
       setMessages((prev) => [...prev, msg]);
       requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
-    } catch (e) {
+    } catch {
       setDraft(text); // restore so the text isn't lost
-      // Most likely the other side paused mid-conversation — re-sync state.
-      await load();
+      setActionError('Message not sent. Please try again.');
+      // The other side may have paused mid-conversation — re-sync state.
+      await refresh();
     } finally {
       setSending(false);
     }
@@ -179,9 +205,12 @@ export default function ChatThreadScreen() {
   const togglePause = async (next: boolean) => {
     if (pausing) return;
     setPausing(true);
+    setActionError(null);
     try {
       await setChatPaused(thread.id, next);
-      await load();
+      await refresh();
+    } catch {
+      setActionError("Couldn't update the chat. Check your connection and try again.");
     } finally {
       setPausing(false);
     }
@@ -260,6 +289,8 @@ export default function ChatThreadScreen() {
             ))
           )}
         </ScrollView>
+
+        {actionError && <ErrorText style={{ padding: 8 }}>{actionError}</ErrorText>}
 
         <SafeAreaView edges={['bottom']} style={{ backgroundColor: t.colors.paper }}>
           <View
