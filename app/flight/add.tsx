@@ -168,7 +168,8 @@ export default function AddFlightScreen() {
         }
         return;
       }
-      router.replace('/(app)/flights');
+      // Go back to the existing tabs; a replace would stack a second copy of them.
+      router.dismissTo('/(app)/flights');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save flight.');
     } finally {
