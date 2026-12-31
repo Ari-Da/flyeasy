@@ -12,7 +12,7 @@ import { FlightRow } from '@/components/FlightRow';
 import { FLIGHTS } from '@/data/mock';
 import type { Flight } from '@/types/models';
 import { FEATURE_FLAGS } from '@/lib/featureFlags';
-import { deleteFlight, fetchUserFlights, FLIGHT_STATUS } from '@/lib/flights';
+import { deleteFlight, fetchUserFlights, FLIGHT_STATUS, isFlightActive } from '@/lib/flights';
 import { useTheme } from '@/theme';
 
 type FilterKey = 'all' | 'future' | 'ongoing' | 'past';
@@ -151,7 +151,13 @@ export default function FlightsScreen() {
       ) : (
         <View style={{ gap: 8 }}>
           {visible.map((f) => (
-            <FlightRow key={f.id} flight={f} onDelete={() => handleDelete(f)} />
+            <FlightRow
+              key={f.id}
+              flight={f}
+              // The message to travelers is the only editable part, and only until landing.
+              onEdit={isFlightActive(f.status) ? () => router.push(`/flight/${f.id}?edit=1`) : undefined}
+              onDelete={() => handleDelete(f)}
+            />
           ))}
           <Text variant="caption" align="center" tone="mute" style={{ marginTop: 8 }}>
             {visible.length} of {flights.length} flight{flights.length === 1 ? '' : 's'}

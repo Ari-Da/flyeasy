@@ -12,6 +12,7 @@ export function FlightRow({
   onDelete,
 }: {
   flight: Flight;
+  /** Leave out when nothing on the flight can be edited; the link is hidden. */
   onEdit?: () => void;
   onDelete?: () => void;
 }) {
@@ -47,11 +48,13 @@ export function FlightRow({
             {flight.date} · {flight.time}
           </Text>
           <View style={{ flexDirection: 'row', gap: 12 }}>
-            <Pressable onPress={onEdit} hitSlop={6}>
-              <Text variant="body" tone="soft" style={{ textDecorationLine: 'underline' }}>
-                Edit
-              </Text>
-            </Pressable>
+            {onEdit && (
+              <Pressable onPress={onEdit} hitSlop={6}>
+                <Text variant="body" tone="soft" style={{ textDecorationLine: 'underline' }}>
+                  Edit
+                </Text>
+              </Pressable>
+            )}
             <Pressable onPress={onDelete} hitSlop={6}>
               <Text variant="body" tone="soft" style={{ textDecorationLine: 'underline' }}>
                 Delete

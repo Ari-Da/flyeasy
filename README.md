@@ -299,6 +299,9 @@ delivery:
   `expo-notifications` + device-token storage + a DB trigger/edge function on
   message insert. Not covered by removing the polls.
 
+The Find tab polls too: `app/(app)/find.tsx` refetches the travelers on the selected
+flight every `TRAVELERS_POLL_MS` (15s), so people who join or leave show up.
+
 ## Mock data & dev flags
 
 The flights flow is end-to-end live: enter a flight number + date, AeroDataBox returns the route / times / aircraft, the flight is saved to Supabase scoped to the signed-in user.

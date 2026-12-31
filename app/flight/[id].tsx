@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, TextInput, View } from 'react-native';
 import { useAuth } from '@/auth/AuthContext';
 import { Avatar } from '@/components/ui/Avatar';
@@ -47,7 +47,8 @@ const CATEGORY_ICON: Record<SuggestionCategory, keyof typeof Ionicons.glyphMap> 
 };
 
 export default function FlightDetailScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `edit` is set by "Edit" in the flights list: open with the message editor open.
+  const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>();
   const router = useRouter();
   const t = useTheme();
   const { session } = useAuth();
@@ -112,6 +113,14 @@ export default function FlightDetailScreen() {
     setMessageDraft(seed ?? '');
     setEditingMessage(true);
   };
+
+  // Once, so closing the editor doesn't open it again.
+  const editOnOpen = useRef(edit === '1');
+  useEffect(() => {
+    if (!flight || !editOnOpen.current) return;
+    editOnOpen.current = false;
+    startEditingMessage();
+  });
 
   const saveMessage = async () => {
     if (!flight) return;

@@ -93,7 +93,11 @@ export default function ChatThreadScreen() {
     try {
       const [threads, msgs] = await Promise.all([fetchChatThreads(), fetchMessages(id)]);
       const th = threads.find((x) => x.id === id);
-      if (th) setThread(th);
+      // The connection is gone, for example because the other person deleted the
+      // flight. Its messages are gone too, so don't show an empty chat.
+      setNotFound(!th);
+      if (!th) return;
+      setThread(th);
       setMessages(msgs);
       markChatRead(id).catch(() => {});
     } catch {
@@ -147,7 +151,15 @@ export default function ChatThreadScreen() {
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: t.colors.paper }}>
         <TopBar back />
-        <Text style={{ padding: 18 }}>Conversation not found.</Text>
+        {thread ? (
+          <EmptyState
+            icon="chatbubble-outline"
+            title="This chat has ended"
+            body={`You and ${thread.firstName || 'this traveler'} are no longer connected on this flight.`}
+          />
+        ) : (
+          <Text style={{ padding: 18 }}>Conversation not found.</Text>
+        )}
       </SafeAreaView>
     );
   }

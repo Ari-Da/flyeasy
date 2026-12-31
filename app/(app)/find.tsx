@@ -22,7 +22,11 @@ import { useTheme } from '@/theme';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, View } from 'react-native';
+
+// INTERIM-POLLING: how often Find looks for travelers who joined or left the
+// flight. Remove when Supabase Realtime lands (see README "Chat delivery").
+const TRAVELERS_POLL_MS = 15000;
 
 export default function FindScreen() {
   const t = useTheme();
@@ -81,6 +85,21 @@ export default function FindScreen() {
     }
   }, []);
 
+  // Quiet refresh of the selected flight: no spinner, and a failure keeps what is
+  // on screen. Returns the travelers, or null if they could not be fetched.
+  const refresh = useCallback(async () => {
+    const flightId = selectedRef.current;
+    if (!flightId || FEATURE_FLAGS.useMockPeople) return null;
+    try {
+      const rows = await fetchTravelersOnFlight(flightId);
+      if (selectedRef.current === flightId) setTravelers(rows);
+      await loadConnections();
+      return rows;
+    } catch {
+      return null;
+    }
+  }, [loadConnections]);
+
   const load = useCallback(async () => {
     setError(null);
     try {
@@ -128,6 +147,30 @@ export default function FindScreen() {
     }, [load, openFlightId, router, selectFlight]),
   );
 
+  // INTERIM-POLLING: refresh while visible. Pauses when backgrounded, stops on blur.
+  useFocusEffect(
+    useCallback(() => {
+      let timer: ReturnType<typeof setInterval> | undefined;
+      const start = () => {
+        timer ??= setInterval(refresh, TRAVELERS_POLL_MS);
+      };
+      const stop = () => {
+        clearInterval(timer);
+        timer = undefined;
+      };
+      start();
+      const sub = AppState.addEventListener('change', (s) => {
+        if (s !== 'active') return stop();
+        refresh();
+        start();
+      });
+      return () => {
+        stop();
+        sub.remove();
+      };
+    }, [refresh]),
+  );
+
   const onSelectFlight = (id: string) => {
     if (id === selectedFlightId) return;
     selectFlight(id);
@@ -168,7 +211,16 @@ export default function FindScreen() {
       await sendConnectionRequest(personId, selectedFlightId);
       await loadConnections();
     } catch (e) {
-      Alert.alert('Could not connect', e instanceof Error ? e.message : 'Please try again.');
+      // Most likely they deleted the flight or paused connecting since the list loaded.
+      const rows = await refresh();
+      const gone = rows?.every((r) => r.userId !== personId);
+      const who = travelers.find((r) => r.userId === personId)?.firstName || 'This traveler';
+      Alert.alert(
+        'Could not connect',
+        gone
+          ? `${who} is no longer available on this flight.`
+          : e instanceof Error ? e.message : 'Please try again.',
+      );
     } finally {
       setBusyId(null);
     }
@@ -182,6 +234,7 @@ export default function FindScreen() {
       await respondToRequest(c.id, true);
       await loadConnections();
     } catch (e) {
+      await refresh();
       Alert.alert('Could not accept', e instanceof Error ? e.message : 'Please try again.');
     } finally {
       setBusyId(null);
